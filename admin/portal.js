@@ -114,7 +114,7 @@
     else if (location.hash === '#split-testing') selectTab('split-testing');
   }
   function signOut() {
-    splitView = null; splitId = ''; ++splitRevision;
+    splitView = null; splitId = ''; splitTab = 'active'; splitListKey = ''; splitReportId = ''; $('split-report').hidden = true; ++splitRevision;
     resetTransfer(); credential = ''; sessionStorage.removeItem('lirAdminCredential');
     try { localStorage.removeItem('lirAdminSession'); } catch (_) {}
     $('signin').hidden = false; $('workspace').hidden = true; $('signout').hidden = true;
@@ -332,105 +332,188 @@
       });
   }
 
-  var splitView = null, splitId = '', splitPending = false, splitRevision = 0;
+
+  var splitView = null, splitId = '', splitTab = 'active', splitPending = false, splitRevision = 0;
+  var splitRequest = null, splitListKey = '', splitReportId = '', splitClockOffset = 0;
   function splitFormat(option) {
-    return typeof option === 'number' ? option + ' seconds' : option === 'guide' ? 'Relocation Guide' : 'Suburb Quiz';
+    return typeof option === 'number' ? option + 's' : option === 'guide' ? 'Relocation Guide' : 'Suburb Quiz';
   }
   function splitPct(n,d) { return d ? (100*n/d).toFixed(1) + '%' : '—'; }
-  function splitActionButton(text, handler) {
-    var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
-    b.addEventListener('click',handler); return b;
+  function splitStatus(msg) { $('split-status').textContent = msg; $('split-status').hidden = !msg; }
+  function splitCurrent() { return !!viewerEmail && !$('workspace').hidden && location.hash === '#split-testing'; }
+  function splitButton(text, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click',fn); return b;
   }
-  function splitStatus(msg) { $('split-status').textContent = msg; }
-  function splitCurrent(revision) {
-    return revision === splitRevision && !$('workspace').hidden && location.hash === '#split-testing';
+  function splitNow() { return Date.now() + splitClockOffset; }
+  function splitLeft(ms) {
+    var n = Math.max(0,Math.ceil(ms/60000));
+    return Math.floor(n/1440) + 'd ' + Math.floor(n/60)%24 + 'h ' + n%60 + 'm';
+  }
+  function splitTick() {
+    if (!splitCurrent()) return;
+    $('split-list').querySelectorAll('[data-split-until]').forEach(function(node) {
+      var label = node.dataset.splitLabel + ' ' + splitLeft(Number(node.dataset.splitUntil) - splitNow());
+      if (node.textContent !== label) node.textContent = label;
+    });
+    // Refresh promptly when the countdown crosses either threshold.
+    if (!splitRequest && !splitPending && splitView && splitView.tests.some(function(t){
+      return t.active && (t.endsAt <= splitNow() || (t.resultsAt > splitView.now && t.resultsAt <= splitNow()));
+    })) loadSplitTests(null,true);
+  }
+  function splitSetKind(kind) {
+    $('split-delays').hidden = kind !== 'delay';
+    $('split-name').value = kind === 'offer' ? 'Homepage offer: Guide vs. Quiz' : 'Homepage popup timing';
+  }
+  function splitForm(open) {
+    $('split-start').hidden = !open;
+    $('split-add').setAttribute('aria-expanded',String(open));
+    if (open) { splitSetKind($('split-kind').value); $('split-kind').focus(); }
+  }
+  function splitViewTab(tab) {
+    splitTab = tab; splitId = ''; splitReportId = ''; splitListKey = '';
+    $('split-report').hidden = true; ++splitRevision;
+    if (splitView) paintSplitTests(splitView);
+    loadSplitTests(null,true);
+  }
+  function paintSplitTests(view) {
+    var active = view.tests.filter(function(t){return t.active;});
+    var done = view.tests.filter(function(t){return !t.active;});
+    if (splitTab === 'completed' && !done.length) splitTab = 'active';
+    $('split-completed').hidden = !done.length;
+    $('split-active').setAttribute('aria-pressed',String(splitTab === 'active'));
+    $('split-completed').setAttribute('aria-pressed',String(splitTab === 'completed'));
+    var blocked = active.map(function(t){return t.kind;});
+    var available = ['offer','delay'].filter(function(k){return !blocked.includes(k);});
+    var select = $('split-kind');
+    Array.from(select.options).forEach(function(opt){opt.disabled = blocked.includes(opt.value);});
+    if (!available.includes(select.value) && available.length) { select.value = available[0]; splitSetKind(select.value); }
+    $('split-add').hidden = !view.canEdit;
+    $('split-add').disabled = !available.length || splitPending;
+    if (!available.length || !view.canEdit) splitForm(false);
+    var visibleTests = splitTab === 'active' ? active : done;
+    var resultTests = visibleTests.filter(function(t){return t.resultsAt <= splitNow();});
+    var selected = resultTests.find(function(t){return t.id === splitId;}) || resultTests[0];
+    var nextId = selected ? selected.id : '';
+    if (nextId !== splitId || !nextId) { splitId = nextId; if (splitReportId !== nextId) $('split-report').hidden = true; }
+    var signature = JSON.stringify([splitTab,splitId,visibleTests.map(function(t){return [t.id,t.active,t.resultsAt<=splitNow()];})]);
+    if (signature === splitListKey) { splitTick(); return selected; }
+    splitListKey = signature;
+    var list = $('split-list'), nodes = [];
+    visibleTests.forEach(function(t) {
+      var card = document.createElement('article'); card.className = 'split-test-card';
+      var heading = document.createElement('h3'); heading.textContent = t.name;
+      var start = document.createElement('div'); start.textContent = 'Started ' + formatTime(t.startsAt) + ' ET';
+      var sub = document.createElement('div'); sub.className = 'split-test-meta';
+      if (t.active) {
+        var left = document.createElement('strong'); left.dataset.splitUntil = t.endsAt; left.dataset.splitLabel = 'Time left:';
+        sub.append(left);
+      } else sub.textContent = 'Ended ' + formatTime(t.endsAt) + ' ET';
+      card.append(heading,start,sub);
+      if (t.resultsAt > splitNow()) {
+        var locked = document.createElement('div'); locked.className = 'split-test-meta';
+        locked.dataset.splitUntil = t.resultsAt; locked.dataset.splitLabel = 'Results in';
+        card.append(locked);
+      } else {
+        var button = splitButton('Results',function() {
+          if (splitId === t.id) return;
+          splitId = t.id; splitReportId = ''; splitListKey = ''; $('split-report').hidden = true;
+          ++splitRevision; if (splitView) paintSplitTests(splitView); loadSplitTests();
+        });
+        button.setAttribute('aria-pressed',String(t.id === splitId));
+        card.append(button);
+      }
+      nodes.push(card);
+    });
+    if (!nodes.length) { var empty = document.createElement('p'); empty.textContent = 'No active tests.'; nodes.push(empty); }
+    list.replaceChildren.apply(list,nodes); splitTick();
+    return selected;
   }
   async function loadSplitTests(id, quiet) {
-    var revision = ++splitRevision;
-    if (!quiet) splitStatus('Loading split tests…');
-    try {
-      var view = await admin('splitOverview');
-      if (!splitCurrent(revision)) return;
-      splitView = view;
-      var active = view.tests.find(function(t){return t.active;});
-      $('split-default').textContent = 'Default homepage popup: ' + view.defaultDelay + ' seconds. Default featured offer: ' +
-        (view.defaultOffer ? splitFormat(view.defaultOffer) : 'none outside a test') + '.';
-      $('split-start').hidden = !view.canEdit || !!active;
-      var list = $('split-list');
-      list.replaceChildren();
-      view.tests.forEach(function(t) {
-        var line = document.createElement('div'); line.className = 'split-list-row';
-        var desc = document.createElement('span');
-        desc.textContent = (t.active ? 'Active' : 'Completed') + ' · ' + t.name + ' · ' + formatTime(t.startsAt) + ' → ' + formatTime(t.endsAt);
-        line.append(desc,splitActionButton('See results',function(){loadSplitTests(t.id);}));
-        list.append(line);
-      });
-      if (!view.tests.length) { list.textContent = 'No split tests yet.'; $('split-report').hidden = true; splitStatus(''); return; }
-      var test = view.tests.find(function(t){return t.id === (id || splitId);}) || active || view.tests[0];
-      splitId = test.id;
-      $('split-report').hidden = true;
-      var report = await admin('splitReport',{id:splitId});
-      if (!splitCurrent(revision)) return;
-      renderSplitReport(test,report);
-      splitStatus('');
-    } catch (error) { if (splitCurrent(revision)) splitStatus('Split test data unavailable: ' + error.message); }
+    if (id) splitId = id;
+    if (!splitCurrent()) return;
+    if (splitRequest) { if (!quiet) splitRequest.finally(function(){ if(splitCurrent()) loadSplitTests(id,quiet); }); return splitRequest; }
+    var revision = ++splitRevision, owner = viewerEmail;
+    if (!splitView) splitStatus('Loading…');
+    splitRequest = (async function() {
+      try {
+        var view = await admin('splitOverview');
+        if (!splitCurrent() || owner !== viewerEmail || revision !== splitRevision) return;
+        splitClockOffset = Number(view.now) - Date.now();
+        splitView = view;
+        var test = paintSplitTests(view);
+        if (test) {
+          var report = await admin('splitReport',{id:test.id});
+          if (!splitCurrent() || owner !== viewerEmail || revision !== splitRevision || test.id !== splitId) return;
+          if (!report.locked) { renderSplitReport(test,report); splitReportId = test.id; }
+        }
+        splitStatus('');
+      } catch (error) {
+        if (splitCurrent() && owner === viewerEmail && revision === splitRevision && !quiet)
+          splitStatus('Could not refresh split tests: ' + error.message);
+      }
+    })();
+    try { await splitRequest; } finally { splitRequest = null; }
   }
   function renderSplitReport(test, report) {
-    $('split-report-title').textContent = test.name;
-    $('split-recommendation').textContent = report.active ? 'Test in progress. No winner will be suggested before it ends.' :
-      report.suggested == null ? 'No clear winner on the primary metric.' : 'Suggested winner: ' + splitFormat(report.suggested) + '. Nothing is applied automatically.';
-    if (test.selected) $('split-recommendation').textContent += ' Applied: ' + splitFormat(test.selected.option) + '.';
+    $('split-report-title').textContent = test.name + ': results';
+    var recommendation = $('split-recommendation');
+    recommendation.hidden = report.active;
+    recommendation.textContent = report.suggested == null ? 'No clear winner' : 'Suggested winner: ' + splitFormat(report.suggested);
+    if (test.selected) recommendation.textContent += ' · Using ' + splitFormat(test.selected.option);
     var offer = test.kind === 'offer';
-    $('split-primary').textContent = offer ? 'CTA clicks / CTR' : 'Popup views';
-    $('split-notes').textContent = 'Saved leads are deduplicated intake records linked to an assigned visit. This excludes unlinked leads. Engaged time uses measured visits. ' +
-      (offer ? 'CTR counts visits that clicked the featured button, out of all assigned visits. Check lead rates before applying a click winner.' :
-        'The recommendation uses the share of assigned visits with a verified lead.') +
-      (report.conflicted ? ' Conflicting assignments excluded: ' + report.conflicted + '.' : '');
-    $('split-rows').replaceChildren();
-    report.rows.forEach(function(r) {
+    var canApply = !report.active && splitView.canEdit && splitView.latestByKind && splitView.latestByKind[test.kind] === test.id;
+    $('split-primary').textContent = offer ? 'Clicks (CTR)' : 'Popup views';
+    $('split-apply-col').hidden = !canApply;
+    var rows = report.rows.map(function(r) {
       var row = document.createElement('tr');
-      var values = [splitFormat(r.option),r.sessions,offer ? r.clicks+' / '+splitPct(r.clicks,r.sessions) : r.popupViews,
-        r.leads,splitPct(r.converted,r.sessions),duration(r.avgSeconds)];
-      values.forEach(function(value, i){
-        var cell = document.createElement(i === 0 ? 'th' : 'td');
-        if (i===0) cell.scope='row';
+      [splitFormat(r.option),r.sessions,offer ? r.clicks+' ('+splitPct(r.clicks,r.sessions)+')' : r.popupViews,
+        r.leads,splitPct(r.converted,r.sessions),duration(r.avgSeconds)].forEach(function(value,i) {
+        var cell = document.createElement(i===0?'th':'td'); if (i===0) cell.scope='row';
         cell.textContent=value; row.append(cell);
       });
-      var apply = document.createElement('td');
-      if (!report.active && splitView.canEdit && splitView.latest === test.id) {
-        apply.append(splitActionButton('Use this option',function(){
-          if (!window.confirm('Use '+splitFormat(r.option)+' as the default on the live homepage?')) return;
-          saveSplitTest('splitApply',{id:test.id,option:r.option},test.id);
+      if (canApply) {
+        var cell = document.createElement('td');
+        cell.append(splitButton('Use option',async function() {
+          if (await confirm('Use this option?',splitFormat(r.option)+' will become the homepage default for this setting.',false))
+            saveSplitTest('splitApply',{id:test.id,option:r.option},test.id);
         }));
-      } else apply.textContent='—';
-      row.append(apply); $('split-rows').append(row);
+        row.append(cell);
+      }
+      return row;
     });
+    $('split-rows').replaceChildren.apply($('split-rows'),rows);
     $('split-report').hidden = false;
   }
   async function saveSplitTest(action, data, id) {
     if (splitPending || !splitView || !splitView.canEdit) return;
     splitPending = true; ++splitRevision;
-    splitStatus('Saving change…');
+    splitStatus('Saving…');
+    var save = $('split-start').querySelector('button[type="submit"]'); save.disabled = true;
     try {
       var result = await admin(action,data);
-      if (!$('workspace').hidden && location.hash === '#split-testing') await loadSplitTests(id || result.id);
-    } catch (error) { if (!$('workspace').hidden && location.hash === '#split-testing') splitStatus(error.message); }
-    finally { splitPending = false; }
+      if (!splitCurrent()) return;
+      if (action === 'splitStart') { splitForm(false); splitTab = 'active'; splitListKey = ''; }
+      if (splitRequest) await splitRequest;
+      await loadSplitTests(id || result.id);
+    } catch (error) { if (splitCurrent()) splitStatus(error.message); }
+    finally { splitPending = false; save.disabled = false; if (splitCurrent() && splitView) paintSplitTests(splitView); }
   }
   $('split-refresh').addEventListener('click',function(){if (!splitPending) loadSplitTests();});
-  $('split-kind').addEventListener('change',function(){
-    var offer = this.value === 'offer';
-    $('split-delays').hidden = offer;
-    $('split-name').value = offer ? 'Homepage offer: Guide vs. Quiz' : 'Homepage popup timing';
-  });
-  $('split-start').addEventListener('submit',function(e) {
+  $('split-active').addEventListener('click',function(){if (splitTab !== 'active') splitViewTab('active');});
+  $('split-completed').addEventListener('click',function(){if (splitTab !== 'completed') splitViewTab('completed');});
+  $('split-add').addEventListener('click',function(){splitForm($('split-start').hidden);});
+  $('split-cancel').addEventListener('click',function(){splitForm(false);$('split-add').focus();});
+  $('split-kind').addEventListener('change',function(){splitSetKind(this.value);});
+  $('split-start').addEventListener('submit',async function(e) {
     e.preventDefault();
+    if (splitPending) return;
     var kind = $('split-kind').value;
     var options = kind === 'offer' ? ['guide','quiz'] : ['split-a','split-b','split-c'].map(function(id){return $(id).value;}).filter(Boolean).map(Number);
-    if (new Set(options).size !== options.length || options.length < 2) { splitStatus('Enter distinct options.'); return; }
-    if (!window.confirm('Start this test for new visitors on the live homepage?')) return;
-    saveSplitTest('splitStart',{kind:kind,options:options,days:Number($('split-days').value),name:$('split-name').value});
+    if (new Set(options).size !== options.length || options.length < 2) { splitStatus('Enter at least two distinct options.'); return; }
+    if (await confirm('Start split test?', 'New homepage visits will be assigned to one of these options.',false))
+      saveSplitTest('splitStart',{kind:kind,options:options,days:Number($('split-days').value),name:$('split-name').value});
   });
+  setInterval(splitTick,15000);
   document.querySelectorAll('.tabs button').forEach(function (button) { button.addEventListener('click', function () { selectTab(button.dataset.tab); }); });
   $('analytics-range').addEventListener('change', loadAnalytics);
   function refreshActiveView() {
