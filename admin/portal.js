@@ -350,6 +350,40 @@
     var n = Math.max(0,Math.ceil(ms/60000));
     return Math.floor(n/1440) + 'd ' + Math.floor(n/60)%24 + 'h ' + n%60 + 'm';
   }
+
+  function splitPlanPreview(arms,b,d) {
+    if (!Number.isFinite(b) || !Number.isFinite(d) || b<.5 || d<.5 || b+d>=100) return null;
+    var p=b/100,q=(b+d)/100,m=(p+q)/2,z=arms===3?2.713:2.327;
+    var n=Math.max(40,Math.ceil(Math.pow(z*Math.sqrt(2*m*(1-m))+.842*Math.sqrt(p*(1-p)+q*(1-q)),2)/Math.pow(q-p,2)));
+    return {targetPerArm:n,maxDays:90,estimateMonthly:128,baselinePct:b,liftPct:d};
+  }
+  function splitDays(arms,plan) { return Math.ceil(arms*plan.targetPerArm*30/plan.estimateMonthly); }
+  function splitFormEstimate() {
+    var kind=$('split-kind').value, arms=kind==='delay' && $('split-c').value ? 3 : 2;
+    var plan=splitPlanPreview(arms,Number($('split-baseline').value),Number($('split-lift').value));
+    if (!plan) { $('split-plan').textContent='Enter a valid baseline and improvement.'; return; }
+    var days=splitDays(arms,plan);
+    $('split-plan').textContent='Target: '+plan.targetPerArm.toLocaleString()+' visits per option. Estimated: at least '+days+' days at recent traffic.'+
+      (days>plan.maxDays?' Likely beyond the 90-day limit.':' Up to 90 days; can finish early with strong evidence.');
+  }
+  function splitForecast(t,report) {
+    var plan=t.plan, elapsed=Math.max(0,(splitNow()-t.startsAt)/86400000);
+    var total=report ? report.rows.reduce(function(n,r){return n+r.sessions;},0):0;
+    var observed=report && elapsed>=7 && total>=10, n;
+    if (!observed) n=splitDays(t.options.length,plan);
+    else {
+      var min=report.rows.reduce(function(a,r){return Math.min(a,r.sessions);},Infinity);
+      var rate=total/elapsed/t.options.length;
+      n=Math.ceil(elapsed+Math.max(0,plan.targetPerArm-min)/rate);
+    }
+    var approx=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'}).format(new Date(t.startsAt+n*86400000));
+    return 'Estimated sample target: '+(observed?'around ':'no earlier than ')+approx+
+      (n>plan.maxDays?' · beyond the 90-day limit':'');
+  }
+  function splitPlanCard(t,report) {
+    var box=$('split-list').querySelector('[data-split-plan="'+t.id+'"]');
+    if(box && t.plan) box.textContent=t.finalizing?'Finalizing results…':splitForecast(t,report);
+  }
   function splitTick() {
     if (!splitCurrent()) return;
     $('split-list').querySelectorAll('[data-split-until]').forEach(function(node) {
@@ -358,12 +392,16 @@
     });
     // Refresh promptly when the countdown crosses either threshold.
     if (!splitRequest && !splitPending && splitView && splitView.tests.some(function(t){
-      return t.active && (t.endsAt <= splitNow() || (t.resultsAt > splitView.now && t.resultsAt <= splitNow()));
+      return t.active && ((!t.finalizing && t.endsAt <= splitNow()) || (t.resultsAt > splitView.now && t.resultsAt <= splitNow()));
     })) loadSplitTests(null,true);
   }
   function splitSetKind(kind) {
     $('split-delays').hidden = kind !== 'delay';
     $('split-name').value = kind === 'offer' ? 'Homepage offer: Guide vs. Quiz' : 'Homepage popup timing';
+    $('split-baseline-label').textContent = kind === 'offer' ? 'Expected click rate (%)' : 'Expected saved-lead rate (%)';
+    $('split-baseline').value = kind === 'offer' ? '10' : '3';
+    $('split-lift').value = kind === 'offer' ? '10' : '3';
+    splitFormEstimate();
   }
   function splitForm(open) {
     $('split-start').hidden = !open;
@@ -396,7 +434,7 @@
     var selected = resultTests.find(function(t){return t.id === splitId;}) || resultTests[0];
     var nextId = selected ? selected.id : '';
     if (nextId !== splitId || !nextId) { splitId = nextId; if (splitReportId !== nextId) $('split-report').hidden = true; }
-    var signature = JSON.stringify([splitTab,splitId,visibleTests.map(function(t){return [t.id,t.active,t.resultsAt<=splitNow()];})]);
+    var signature = JSON.stringify([splitTab,splitId,visibleTests.map(function(t){return [t.id,t.active,t.finalizing,t.resultsAt<=splitNow()];})]);
     if (signature === splitListKey) { splitTick(); return selected; }
     splitListKey = signature;
     var list = $('split-list'), nodes = [];
@@ -405,11 +443,17 @@
       var heading = document.createElement('h3'); heading.textContent = t.name;
       var start = document.createElement('div'); start.textContent = 'Started ' + formatTime(t.startsAt);
       var sub = document.createElement('div'); sub.className = 'split-test-meta';
-      if (t.active) {
+      if (t.active && t.plan) {
+        sub.textContent = 'Target: ' + t.plan.targetPerArm.toLocaleString() + ' visits per option';
+        var planLine = document.createElement('div'); planLine.className = 'split-test-meta';
+        planLine.dataset.splitPlan = t.id;
+        planLine.textContent = t.finalizing ? 'Finalizing results…' : splitForecast(t,null);
+        card.append(heading,start,sub,planLine);
+      } else if (t.active) {
         var left = document.createElement('strong'); left.dataset.splitUntil = t.endsAt; left.dataset.splitLabel = 'Time left:';
         sub.append(left);
       } else sub.textContent = 'Ended ' + formatTime(t.endsAt);
-      card.append(heading,start,sub);
+      if (!t.active || !t.plan) card.append(heading,start,sub);
       if (t.resultsAt > splitNow()) {
         var locked = document.createElement('div'); locked.className = 'split-test-meta';
         locked.dataset.splitUntil = t.resultsAt; locked.dataset.splitLabel = 'Results in';
@@ -445,7 +489,7 @@
         if (test) {
           var report = await admin('splitReport',{id:test.id});
           if (!splitCurrent() || owner !== viewerEmail || revision !== splitRevision || test.id !== splitId) return;
-          if (!report.locked) { renderSplitReport(test,report); splitReportId = test.id; }
+          if (!report.locked) { renderSplitReport(test,report); splitPlanCard(test,report); splitReportId = test.id; }
         }
         splitStatus('');
       } catch (error) {
@@ -459,7 +503,7 @@
     $('split-report-title').textContent = test.name + ': results';
     var recommendation = $('split-recommendation');
     recommendation.hidden = report.active;
-    recommendation.textContent = report.suggested == null ? 'No clear winner' : 'Suggested winner: ' + splitFormat(report.suggested);
+    recommendation.textContent = report.suggested == null ? (test.plan ? 'No clear winner by the 90-day limit' : 'No clear winner') : 'Suggested winner: ' + splitFormat(report.suggested);
     if (test.selected) recommendation.textContent += ' · Using ' + splitFormat(test.selected.option);
     var offer = test.kind === 'offer';
     var canApply = !report.active && splitView.canEdit && splitView.latestByKind && splitView.latestByKind[test.kind] === test.id;
@@ -505,14 +549,17 @@
   $('split-add').addEventListener('click',function(){splitForm($('split-start').hidden);});
   $('split-cancel').addEventListener('click',function(){splitForm(false);$('split-add').focus();});
   $('split-kind').addEventListener('change',function(){splitSetKind(this.value);});
+  ['split-baseline','split-lift','split-c'].forEach(function(id){$(id).addEventListener('input',splitFormEstimate);});
   $('split-start').addEventListener('submit',async function(e) {
     e.preventDefault();
     if (splitPending) return;
     var kind = $('split-kind').value;
     var options = kind === 'offer' ? ['guide','quiz'] : ['split-a','split-b','split-c'].map(function(id){return $(id).value;}).filter(Boolean).map(Number);
     if (new Set(options).size !== options.length || options.length < 2) { splitStatus('Enter at least two distinct options.'); return; }
-    if (await confirm('Start split test?', 'New homepage visits will be assigned to one of these options.',false))
-      saveSplitTest('splitStart',{kind:kind,options:options,days:Number($('split-days').value),name:$('split-name').value});
+    var baselinePct = Number($('split-baseline').value), liftPct = Number($('split-lift').value);
+    if (!splitPlanPreview(options.length,baselinePct,liftPct)) { splitStatus('Enter a valid baseline and improvement.'); return; }
+    if (await confirm('Start split test?', 'The test can finish early with strong evidence, or end without a winner at 90 days.',false))
+      saveSplitTest('splitStart',{kind:kind,options:options,baselinePct:baselinePct,liftPct:liftPct,name:$('split-name').value});
   });
   setInterval(splitTick,15000);
   document.querySelectorAll('.tabs button').forEach(function (button) { button.addEventListener('click', function () { selectTab(button.dataset.tab); }); });

@@ -22,3 +22,6 @@
 .split-test-card{display:grid;gap:.38rem;justify-items:start;background:#fff;border:1px solid #dce7df;border-radius:12px;padding:1rem}
 .split-test-card h3{margin:0 0 .12rem}.split-test-meta{color:#466e5a}
 .split-actions button{white-space:nowrap}#split-status{margin:.5rem 0;color:#704c0a}#split-add:disabled{opacity:.55;cursor:not-allowed}
+
+.split-goals{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
+.split-plan{margin:0;color:#466e5a}

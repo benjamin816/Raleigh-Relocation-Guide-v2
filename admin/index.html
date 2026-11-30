@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Team portal | Living in Raleigh</title>
-  <link rel="stylesheet" href="/admin/portal.css?v=20261130-split2">
+  <link rel="stylesheet" href="/admin/portal.css?v=20261130-split4">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="/assets/js/booking-relay-config.js?v=20261029-2" defer></script>
-  <script src="/admin/portal.js?v=20261130-split3" defer></script>
+  <script src="/admin/portal.js?v=20261130-split4" defer></script>
 </head>
 <body>
   <main class="portal">
@@ -50,7 +50,12 @@
             <label>Option B (seconds) <input id="split-b" type="number" min="10" max="180" value="30"></label>
             <label>Option C (optional) <input id="split-c" type="number" min="10" max="180" placeholder="60"></label>
           </div>
-          <label>Run for (days) <input id="split-days" type="number" min="7" max="120" required value="30"></label>
+
+          <div class="split-goals">
+            <label><span id="split-baseline-label">Expected click rate (%)</span><input id="split-baseline" type="number" min="0.5" max="99" step="0.1" required value="10"></label>
+            <label>Smallest worthwhile lift (percentage points)<input id="split-lift" type="number" min="0.5" max="99" step="0.1" required value="10"></label>
+          </div>
+          <p class="split-plan" id="split-plan" role="status" aria-live="polite"></p>
           <div class="split-actions"><button type="button" id="split-cancel">Cancel</button><button type="submit" class="action">Start test</button></div>
         </form>
         <nav class="split-nav" aria-label="Test status">
