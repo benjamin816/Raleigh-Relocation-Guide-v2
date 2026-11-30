@@ -180,6 +180,7 @@
     $('confirm-title').textContent = title; $('confirm-copy').textContent = copy;
     $('cancel-confirm').hidden = !cancel; $('confirm-text').value = '';
     $('confirm-action').disabled = !!cancel; pendingAction = null;
+    $('confirm-dialog').returnValue = '';
     $('confirm-dialog').showModal();
     return new Promise(function (resolve) { pendingAction = { resolve: resolve, cancel: cancel }; });
   }
@@ -402,12 +403,12 @@
     visibleTests.forEach(function(t) {
       var card = document.createElement('article'); card.className = 'split-test-card';
       var heading = document.createElement('h3'); heading.textContent = t.name;
-      var start = document.createElement('div'); start.textContent = 'Started ' + formatTime(t.startsAt) + ' ET';
+      var start = document.createElement('div'); start.textContent = 'Started ' + formatTime(t.startsAt);
       var sub = document.createElement('div'); sub.className = 'split-test-meta';
       if (t.active) {
         var left = document.createElement('strong'); left.dataset.splitUntil = t.endsAt; left.dataset.splitLabel = 'Time left:';
         sub.append(left);
-      } else sub.textContent = 'Ended ' + formatTime(t.endsAt) + ' ET';
+      } else sub.textContent = 'Ended ' + formatTime(t.endsAt);
       card.append(heading,start,sub);
       if (t.resultsAt > splitNow()) {
         var locked = document.createElement('div'); locked.className = 'split-test-meta';
