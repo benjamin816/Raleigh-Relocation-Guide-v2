@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Team portal | Living in Raleigh</title>
-  <link rel="stylesheet" href="/admin/portal.css?v=20261130-split4">
+  <link rel="stylesheet" href="/admin/portal.css?v=20261130-split5">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="/assets/js/booking-relay-config.js?v=20261029-2" defer></script>
-  <script src="/admin/portal.js?v=20261130-split4" defer></script>
+  <script src="/admin/portal.js?v=20261130-split5" defer></script>
 </head>
 <body>
   <main class="portal">
@@ -51,11 +51,8 @@
             <label>Option C (optional) <input id="split-c" type="number" min="10" max="180" placeholder="60"></label>
           </div>
 
-          <div class="split-goals">
-            <label><span id="split-baseline-label">Expected click rate (%)</span><input id="split-baseline" type="number" min="0.5" max="99" step="0.1" required value="10"></label>
-            <label>Smallest worthwhile lift (percentage points)<input id="split-lift" type="number" min="0.5" max="99" step="0.1" required value="10"></label>
-          </div>
-          <p class="split-plan" id="split-plan" role="status" aria-live="polite"></p>
+          <label>Smallest worthwhile difference (percentage points) <input id="split-lift" type="number" min="0.5" max="99.9" step="0.1" required value="10"></label>
+          <p>30 days per round. If there’s no clear winner, you can renew for another 30 days.</p>
           <div class="split-actions"><button type="button" id="split-cancel">Cancel</button><button type="submit" class="action">Start test</button></div>
         </form>
         <nav class="split-nav" aria-label="Test status">
@@ -66,6 +63,7 @@
         <div class="chart-card" id="split-report" hidden>
           <div class="split-head"><h3 id="split-report-title"></h3><button type="button" id="split-refresh">Refresh results</button></div>
           <p id="split-recommendation" role="status" hidden></p>
+          <button id="split-renew" class="action" type="button" hidden>Renew for 30 days</button>
           <div class="split-table"><table><thead><tr><th scope="col">Option</th><th scope="col">Visits</th><th scope="col" id="split-primary">Primary</th><th scope="col">Saved leads</th><th scope="col">Lead rate</th><th scope="col">Avg. engaged</th><th scope="col" id="split-apply-col">Apply</th></tr></thead><tbody id="split-rows"></tbody></table></div>
         </div>
       </section>
