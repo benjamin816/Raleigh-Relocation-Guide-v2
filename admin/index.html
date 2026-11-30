@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Team portal | Living in Raleigh</title>
-  <link rel="stylesheet" href="/admin/portal.css?v=20261102-live1">
+  <link rel="stylesheet" href="/admin/portal.css?v=20261130-split1">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="/assets/js/booking-relay-config.js?v=20261029-2" defer></script>
-  <script src="/admin/portal.js?v=20261103-no-refresh1" defer></script>
+  <script src="/admin/portal.js?v=20261130-split1" defer></script>
 </head>
 <body>
   <main class="portal">
@@ -19,6 +19,7 @@
         <button type="button" data-tab="schedule" aria-selected="true">Schedule consults</button>
         <button type="button" data-tab="appointments" aria-selected="false">Upcoming appointments</button>
         <button type="button" data-tab="analytics" aria-selected="false">Website analytics</button>
+        <button type="button" data-tab="split-testing" aria-selected="false">Split testing</button>
       </nav>
       <section id="schedule" class="panel active" aria-label="Schedule consults"><iframe title="Schedule a consultation" src="/admin/consult/?portal=1&v=20261103-calendars2"></iframe></section>
       <section id="appointments" class="panel" aria-label="Upcoming appointments">
@@ -31,6 +32,31 @@
         <details class="metric-notes"><summary>About these numbers</summary><p id="metric-notes"></p></details>
         <div class="chart-card"><h3>Tracked visits over time</h3><div id="visits-chart"></div></div>
         <div class="chart-card"><h3>Most viewed pages</h3><div id="top-pages"></div></div>
+      </section>
+
+      <section id="split-testing" class="panel" aria-label="Split testing">
+        <div class="section-head"><div><h2>Split testing</h2><p>One homepage test at a time. Visitors are assigned before they see the option.</p></div><button type="button" id="split-refresh">Refresh results</button></div>
+        <p id="split-status" role="status" aria-live="polite"></p>
+        <p id="split-default"></p>
+        <form id="split-start" class="chart-card split-form" hidden>
+          <h3>Start a test</h3>
+          <label>What to test <select id="split-kind"><option value="offer">Homepage offer: Guide vs. Quiz</option><option value="delay">Homepage popup timing</option></select></label>
+          <label>Test name <input id="split-name" required maxlength="80" value="Homepage offer: Guide vs. Quiz"></label>
+          <div id="split-delays" hidden>
+            <label>Option A (seconds) <input id="split-a" type="number" min="10" max="180" value="10"></label>
+            <label>Option B (seconds) <input id="split-b" type="number" min="10" max="180" value="30"></label>
+            <label>Option C (optional) <input id="split-c" type="number" min="10" max="180" placeholder="60"></label>
+          </div>
+          <label>Run for (days) <input id="split-days" type="number" min="7" max="120" required value="30"></label>
+          <button type="submit">Start split test</button>
+        </form>
+        <div class="chart-card"><h3>Active and completed tests</h3><div id="split-list"></div></div>
+        <div class="chart-card" id="split-report" hidden>
+          <h3 id="split-report-title"></h3>
+          <p id="split-recommendation" role="status"></p>
+          <div class="split-table"><table><thead><tr><th scope="col">Option</th><th scope="col">Visits</th><th scope="col" id="split-primary">Primary</th><th scope="col">Saved leads</th><th scope="col">Lead rate</th><th scope="col">Avg. engaged</th><th scope="col">Apply</th></tr></thead><tbody id="split-rows"></tbody></table></div>
+          <p id="split-notes"></p>
+        </div>
       </section>
     </div>
     <p id="portal-status" role="status" aria-live="polite"></p>

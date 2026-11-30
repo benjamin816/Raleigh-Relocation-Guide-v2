@@ -3,3 +3,12 @@
 
 .updating,.update-status{font-size:.85rem;color:#526e5e}.updating{animation:portal-update 1.8s ease-in-out infinite}.metric-notes{font-size:.8rem;color:#617569;line-height:1.5}@keyframes portal-update{50%{opacity:.4}}@media(prefers-reduced-motion:reduce){.updating{animation:none}}
 .appointment .actions button.confirm-transfer{background:#d9ac38;border-color:#b78b1b;color:#173a32;box-shadow:0 0 0 3px #d9ac3840;font-weight:700}.appointment .actions button:disabled{opacity:.65;cursor:wait}[hidden]{display:none!important}
+
+.split-form:not([hidden]) { display:grid; gap:.8rem; max-width:42rem; }
+.split-form h3 { margin:0; }
+.split-form label { display:grid; gap:.3rem; }
+#split-delays:not([hidden]) { display:grid; gap:.6rem; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); }
+.split-table { max-width:100%; overflow:auto; }
+.split-table table { width:100%; border-collapse:collapse; }
+.split-table th,.split-table td { padding:.55rem; text-align:left; border-bottom:1px solid #dce6ea; white-space:nowrap; }
+.split-list-row { display:flex; justify-content:space-between; align-items:center; gap:.8rem; flex-wrap:wrap; padding:.5rem 0; }

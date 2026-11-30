@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -91,6 +91,11 @@
   <link rel="stylesheet" href="assets/css/styles.css?v=20261102-live1">
   <link rel="stylesheet" href="/assets/css/client-reviews.css?v=20261125-2">
   <meta name="google-adsense-account" content="ca-pub-5221840001116187">
+  <style>
+    #home-split-offer:not([hidden]) { display:flex; flex-wrap:wrap; gap:.65rem 1.25rem; justify-content:center; align-items:center; padding:.8rem 1rem; text-align:center; background:#eff6f9; color:#183547; }
+    #home-split-offer p { margin:0; font-weight:600; }
+    #home-split-offer a { max-width:100%; justify-content:center; }
+  </style>
 </head>
 <body class="page-home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -139,6 +144,11 @@
         <a href="/sell/">SELLER RESOURCES</a>
         
       </div>
+    </section>
+
+    <section id="home-split-offer" hidden aria-label="Explore Raleigh relocation resources">
+      <p>Planning a move to the Triangle?</p>
+      <a id="home-split-offer-cta" class="home-guide-download-btn" href="/2026/">Get the Raleigh Relocation Guide</a>
     </section>
 
     <section class="home-contact-strip" aria-label="Contact banner">
@@ -567,7 +577,9 @@
       </div>
     </footer>
   </div>
-  <script src="assets/js/script.js?v=20261125-mobile4" defer></script>
+  <script src="/assets/js/booking-relay-config.js?v=20261029-2" defer></script>
+  <script src="/assets/js/home-split-test.js?v=20261130-1"></script>
+  <script src="/assets/js/script.js?v=20261130-split1" defer></script>
   <script src="/assets/js/client-reviews.js?v=20261125-2" defer></script>
 </body>
 </html>

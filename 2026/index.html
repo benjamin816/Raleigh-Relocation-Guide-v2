@@ -1822,6 +1822,7 @@
       })();
     </script>
 
+  <script src="/assets/js/home-split-test.js?v=20261130-1"></script>
   <script src="/assets/js/script.js?v=20261125-mobile4" defer></script>
   <script>
     (function () {
@@ -1945,7 +1946,7 @@
         return {
           submitted_at: new Date().toISOString(),
           submission_id: makeSubmissionId(),
-          source_page: "/2026/",
+          source_page: window.LivrPopupSplit ? window.LivrPopupSplit.sourcePage("/2026/") : "/2026/",
           source_key: "relo_guide_direct_from_website",
           lead_type: "relo_guide",
           first_name: trim(inputs.first_name && inputs.first_name.value),

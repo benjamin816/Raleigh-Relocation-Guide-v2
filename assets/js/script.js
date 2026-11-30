@@ -868,6 +868,7 @@
     var sessionIdKey = "livrAnalyticsSessionId";
     var queueKey = "livrAnalyticsQueue";
     var sessionId = safeGet(sessionStore, sessionIdKey);
+    var newSession = !sessionId;
     if (!sessionId) {
       sessionId = createId("sess");
       safeSet(sessionStore, sessionIdKey, sessionId);
@@ -1121,6 +1122,7 @@
       flush: flush,
       markPopupInteraction: markPopupInteraction,
       markFormInteraction: markFormInteraction,
+      isNewSession: function () { return newSession; },
       getSessionId: function () {
         return sessionId;
       },
@@ -1966,7 +1968,8 @@
     var leadPopupSessionStartKey = "livrLeadPopupSessionStart";
     var leadPopupNextShowKey = "livrLeadPopupNextShowAt";
     var leadPopupChatQuietUntilKey = "livrChatQuietUntil";
-    var leadPopupPageReadyAt = Date.now() + 10 * 1000;
+    var leadPopupInitAt = Date.now();
+    var leadPopupPageReadyAt = leadPopupInitAt + 10 * 1000;
     var leadPopupInitialDelayMs = 10 * 1000;
     var leadPopupFormFollowupDelayMs = 2 * 60 * 1000;
     var leadPopupChatDelayMs = 30 * 60 * 1000;
@@ -2394,8 +2397,8 @@
       var now = Date.now();
       var value = Number(safeGet(sessionStore, leadPopupSessionStartKey));
       if (!value || value > now) {
-        safeSet(sessionStore, leadPopupSessionStartKey, String(now));
-        return now;
+        safeSet(sessionStore, leadPopupSessionStartKey, String(leadPopupInitAt));
+        return leadPopupInitAt;
       }
       return value;
     };
@@ -2820,7 +2823,7 @@
       var fullAddress = [addressStreet, addressCity, addressState, addressZip].filter(Boolean).join(", ");
       return {
         submitted_at: new Date().toISOString(),
-        source_page: window.location.href,
+        source_page: window.LivrPopupSplit ? window.LivrPopupSplit.sourcePage(window.location.href) : window.location.href,
         lead_type: popupLeadType,
         timeframe: normalizeValue(formState.timeframe),
         budget: normalizeValue(formState.budget),
@@ -3320,7 +3323,15 @@
         step_number: 0
       });
     } else {
-      schedulePopup();
+      if (isHomePage && window.LivrPopupSplit) {
+        window.LivrPopupSplit.setup(analyticsTracker).then(function (config) {
+          leadPopupInitialDelayMs = config.delay * 1000;
+          if (config.changed && !hasSubmitted) leadPopupPageReadyAt = Math.max(leadPopupPageReadyAt, leadPopupInitAt + leadPopupInitialDelayMs);
+          schedulePopup();
+        });
+      } else {
+        schedulePopup();
+      }
     }
   })();
 
@@ -3622,7 +3633,7 @@
       var fullName = [firstName, lastName].join(" ").replace(/\s+/g, " ").trim();
       var payload = {
         submitted_at: new Date().toISOString(),
-        source_page: window.location.href,
+        source_page: window.LivrPopupSplit ? window.LivrPopupSplit.sourcePage(window.location.href) : window.location.href,
         lead_type: "new_construction",
         requested_contact_source: "new_construction_page_form",
         requested_contact_intent: "looking_to_buy",
@@ -3915,7 +3926,7 @@
 
       var payload = {
         submitted_at: new Date().toISOString(),
-        source_page: window.location.href,
+        source_page: window.LivrPopupSplit ? window.LivrPopupSplit.sourcePage(window.location.href) : window.location.href,
         lead_type: "home_eval",
         home_eval_name: name,
         home_eval_email: email,
@@ -4596,7 +4607,7 @@
 
       var payload = {
         submitted_at: new Date().toISOString(),
-        source_page: window.location.href,
+        source_page: window.LivrPopupSplit ? window.LivrPopupSplit.sourcePage(window.location.href) : window.location.href,
         lead_type: "requested_contact",
         requested_contact_source: "home_call_me_popup",
         requested_contact_name: fullName,
