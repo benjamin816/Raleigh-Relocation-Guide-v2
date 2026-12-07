@@ -14,7 +14,7 @@ const CHAT_HOSTS = [
     'mrcarver.jr01@gmail.com'
   ] },
   { name: 'Ricardo', inviteEmail: 'ricardo.realestate23@gmail.com', aliases: ['ricardo@triangleexperts.com'], calendars: [
-    'ricardo.collier90@gmail.com', 'ricardo@triangleexperts.com', 'ricardo.realestate23@gmail.com'
+    'ricardo.collier90@gmail.com', 'ricardo.realestate23@gmail.com'
   ] }
 ];
 const CHAT_LEAD_SPREADSHEET_ID = '1V-4tnKUm22SXO9qTkBpC027gUU1eY_YwS6M2BplU8Uo';

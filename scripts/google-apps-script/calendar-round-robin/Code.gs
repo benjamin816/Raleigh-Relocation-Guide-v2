@@ -26,7 +26,7 @@ const RR = {
     },
     {
       name: 'Ricardo', inviteEmail: 'ricardo.realestate23@gmail.com', aliases: ['ricardo@triangleexperts.com'],
-      calendars: ['ricardo.collier90@gmail.com', 'ricardo@triangleexperts.com', 'ricardo.realestate23@gmail.com']
+      calendars: ['ricardo.collier90@gmail.com', 'ricardo.realestate23@gmail.com']
     }
   ]
 };
