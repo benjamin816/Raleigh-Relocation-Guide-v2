@@ -92,3 +92,7 @@ Future assigned-host invitations use `benjamin.raleighrealtor@gmail.com` and `ri
 
 ## Ricardo additional availability source — November 3, 2026
 The required Ricardo conflict calendars now include both `ricardo@triangleexperts.com` and `ricardo.realestate23@gmail.com`, alongside the existing Collier source. Future invitations still use the new Gmail. The team-account read-only check confirmed the old calendar readable but the new calendar unavailable (`CalendarApp` returns null; Calendar API returns Not Found). No sharing, OAuth grant or credential was changed. Until all required calendars are readable, Ricardo's slots are hidden and his bookings/custom-time checks fail closed; Benjamin's independently verified availability remains available. The round-robin mirror treats an unreadable host calendar as busy for the full scan, and does not automatically assign a new booking to that unavailable host. Existing appointments are not migrated. After an explicitly approved calendar-sharing correction, re-run a read-only access check; no source-calendar removal is implied.
+
+
+## Deactivated calendar removal — December 7, 2026
+Owner authorized removal of ricardo@triangleexperts.com from required availability sources. Chat booking and round-robin source now require only ricardo.collier90@gmail.com and ricardo.realestate23@gmail.com. Historical identity aliases remain for existing appointment reconciliation. Live Apps Script deployment and read-only availability verification are still required; source changes alone do not change the live service.
