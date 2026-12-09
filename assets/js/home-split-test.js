@@ -61,7 +61,7 @@
     var savedOffer = rows.find(function(a){return a.kind === 'offer';});
     var savedDelay = rows.find(function(a){return a.kind === 'delay';});
     var fallback = { delay:savedDelay ? savedDelay.option : 10, changed:!!savedDelay && savedDelay.option !== 10 };
-    if (!tracker || !allowed() || !window.RALEIGH_BOOKING_RELAY_URL || !document.getElementById('home-split-offer'))
+    if (!tracker || !allowed() || !window.RALEIGH_BOOKING_RELAY_URL || !document.body.classList.contains('page-home'))
       return Promise.resolve(fallback);
     if (savedOffer) render(savedOffer.option,savedOffer,tracker);
     var controller = new AbortController();
