@@ -1731,13 +1731,10 @@
                                     <span class="relo-guide-phone-label">Phone *</span>
                                     <input type="tel" name="phone" autocomplete="tel" placeholder="(919) 555-0123" data-relo-guide-field="phone" required>
                                 </label>
-                                <div class="relo-guide-consent relo-guide-field--full" data-relo-guide-consent-wrap data-legal-consent="true">
-                                    <span data-relo-guide-consent-text>By submitting, you ask The Official Living in Raleigh team to contact you by phone or email about your guide request.</span>
-                                </div>
                             </div>
-                            <label class='legal-consent-checkbox'><input type='checkbox' data-email-marketing-opt-in autocomplete='off'><span>Email me occasional Living in Raleigh guides, updates, and real estate tips. I can unsubscribe at any time. (Optional)</span></label>
+                            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice required autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>I agree Living in Raleigh LLC may call, email, and send one automated text about your relocation guide. I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>
                             <div class="relo-guide-actions">
-                                <button type="submit" class="relo-guide-submit" data-relo-guide-submit data-ready="false">Send My Guide</button>
+                                <button type="submit" class="relo-guide-submit" data-relo-guide-submit aria-describedby="firstTextNotice" data-ready="false">Send My Guide</button>
                                 <div class="relo-guide-submit-hint" data-relo-guide-submit-hint hidden>Please complete the form to continue.</div>
                             </div>
                             <p class="relo-guide-footer-links">
@@ -1823,7 +1820,7 @@
     </script>
 
   <script src="/assets/js/home-split-test.js?v=20261130-2"></script>
-  <script src="/assets/js/script.js?v=20261125-mobile4" defer></script>
+  <script src="/assets/js/script.js?v=20261210-consent1" defer></script>
   <script>
     (function () {
       var endpoint = "https://script.google.com/macros/s/AKfycbwnqkPb6Nkp9owlDv_orcAId7cNHbKuQrf5ENMW4BvbUuaLFNHP-yANDdSwQ6Vjl41v/exec";
@@ -1838,6 +1835,7 @@
       var successPanel = modal.querySelector("[data-relo-guide-success]");
       var form = modal.querySelector("[data-relo-guide-form]");
       var submit = modal.querySelector("[data-relo-guide-submit]");
+      var firstTextChoice = form && form.querySelector("[data-first-text-choice]");
       var hint = modal.querySelector("[data-relo-guide-submit-hint]");
       var closeNodes = modal.querySelectorAll("[data-relo-guide-close]");
       var inputs = {
@@ -1846,7 +1844,6 @@
         email: modal.querySelector("[data-relo-guide-field='email']"),
         phone: modal.querySelector("[data-relo-guide-field='phone']"),
       };
-      var consentText = modal.querySelector("[data-relo-guide-consent-text]");
       var invalidResetTimer = 0;
       var hintTimer = 0;
       var submissionCounter = 0;
@@ -1863,12 +1860,6 @@
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim().toLowerCase());
       }
 
-      function updateConsentText() {
-        if (!consentText) {
-          return;
-        }
-        consentText.textContent = "By submitting, you ask The Official Living in Raleigh team to contact you by phone or email about your guide request.";
-      }
 
       function makeSubmissionId() {
         submissionCounter += 1;
@@ -1903,12 +1894,12 @@
       }
 
       function validateReadyState() {
-        updateConsentText();
         var ready = Boolean(
           trim(inputs.first_name && inputs.first_name.value) &&
           trim(inputs.last_name && inputs.last_name.value) &&
           isValidEmail(inputs.email && inputs.email.value) &&
-          digitsOnly(inputs.phone && inputs.phone.value).length >= 10
+          digitsOnly(inputs.phone && inputs.phone.value).length >= 10 &&
+          firstTextChoice && firstTextChoice.checked
         );
         submit.dataset.ready = ready ? "true" : "false";
         return ready;
@@ -1954,7 +1945,7 @@
           email: trim(inputs.email && inputs.email.value).toLowerCase(),
           phone_country: "+1",
           phone: phoneValue,
-          sms_opt_in: false,
+          ...window.LirFirstTextEvidence(form, "relocation_guide", phoneValue),
           ...(window.LirEmailMarketingConsent ? window.LirEmailMarketingConsent(form, "relocation_guide", inputs.email && inputs.email.value) : { email_marketing_opt_in: false })
         };
       }
@@ -1974,7 +1965,6 @@
         if (form && typeof form.reset === "function") {
           form.reset();
         }
-        updateConsentText();
         clearInvalidState();
         setHintVisible(false);
         validateReadyState();
@@ -2005,16 +1995,7 @@
       }
 
       function sendPayload(payload) {
-        if (!window.fetch) {
-          return Promise.resolve();
-        }
-        return window.fetch(endpoint, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify(payload)
-        }).then(function () {
-          return null;
-        });
+        return window.LirPostConfirmedWebsiteLead(endpoint, payload);
       }
 
       function showSuccessState() {
@@ -2079,9 +2060,11 @@
         });
       }
 
+      if (firstTextChoice) firstTextChoice.addEventListener("change", validateReadyState);
       if (form) {
         form.addEventListener("submit", function (event) {
           event.preventDefault();
+          if (!window.LirRequireFirstTextConsent || !window.LirRequireFirstTextConsent(form, true)) return;
           if (!validateReadyState() || markMissingFields()) {
             showHint();
             return;

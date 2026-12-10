@@ -5,6 +5,16 @@
   function emailMarketingEvidence(root, capture, email) {
     var box = root && root.querySelector("[data-email-marketing-opt-in]");
     var identity = String(email || "").trim().toLowerCase();
+    var disclosed = root && root.querySelector("[data-first-text-disclosure]");
+    if (disclosed && disclosed.getClientRects().length &&
+        root.querySelector("[data-first-text-choice]")?.checked === true &&
+        disclosed.innerText.includes("signing up for the email newsletter") &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)) {
+      return {
+        email_marketing_opt_in: true, email_marketing_notice_version: "lir-email-submit-v3",
+        email_marketing_capture: capture, email_marketing_method: "disclosed_submit"
+      };
+    }
     if (!box || box.checked !== true || !identity || !window.crypto || typeof window.crypto.randomUUID !== "function") {
       clearEmailMarketingAttempt(root);
       return { email_marketing_opt_in: false };
@@ -22,6 +32,44 @@
     };
   }
   window.LirEmailMarketingConsent = emailMarketingEvidence;
+  // First-text approval is separate from submitting a phone number or joining the newsletter.
+  var firstTextAttempts = new WeakMap();
+  function requireFirstTextConsent(root, report) {
+    var notice = root && root.querySelector("[data-first-text-disclosure]");
+    var choice = notice && notice.querySelector("[data-first-text-choice]");
+    if (choice && !choice.checked && report === true) choice.reportValidity();
+    return Boolean(choice && choice.checked && notice.getClientRects().length && notice.innerText.trim());
+  }
+  function firstTextEvidence(root, kind, phone) {
+    if (!requireFirstTextConsent(root)) throw new Error("Text permission is required.");
+    var match = String(phone || "").replace(/\D/g, "");
+    var attempt = firstTextAttempts.get(root);
+    if (!attempt || attempt.kind !== kind || attempt.phone !== match) {
+      var id = window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+      attempt = { kind: kind, phone: match, id: id };
+      firstTextAttempts.set(root, attempt);
+    }
+    return {sms_opt_in: true, sms_consent_notice: "lir-website-checkbox-text-v4", sms_consent_method: "actively_checked", sms_consent_copy: root.querySelector("[data-first-text-disclosure]").innerText.trim(), sms_consent_form: kind, submission_id: attempt.id};
+  }
+  function firstTextConsentMarkup(purpose, button) {
+    return "<label id='firstTextNotice-" + button.replace(/[^a-z]/gi,"") + "' class='legal-consent-copy lir-first-text-notice' data-first-text-disclosure data-legal-consent='true' style='margin:.6rem 0;font-size:.875rem;line-height:1.45;display:flex;gap:.55rem;align-items:flex-start;cursor:pointer;'><input type='checkbox' data-first-text-choice required autocomplete='off' style='margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;'><span>I agree Living in Raleigh LLC may call, email, and send one automated text " + purpose + ". I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>";
+  }
+  window.LirRequireFirstTextConsent = requireFirstTextConsent;
+  window.LirFirstTextEvidence = firstTextEvidence;
+  window.LirPostConfirmedWebsiteLead = async function (endpoint, payload) {
+    if (!endpoint || typeof window.fetch !== "function") throw new Error("Intake unavailable.");
+    const response = await window.fetch(endpoint, {
+      method: "POST", mode: "cors", credentials: "omit", keepalive: true,
+      headers: {"Content-Type":"text/plain;charset=UTF-8"}, body: JSON.stringify(payload)
+    });
+    if (!response.ok) throw new Error("Intake response unavailable.");
+    const receipt = await response.json();
+    if (!receipt || receipt.ok !== true) throw new Error("The intake did not accept the submission.");
+    return receipt;
+  };
+
+  window.addEventListener("reset", function (event) { firstTextAttempts.delete(event.target); }, true);
   window.addEventListener("reset", function (event) {
     clearEmailMarketingAttempt(event.target);
   }, true);
@@ -2116,15 +2164,12 @@
       "<input type='email' class='lead-popup-field-input' data-lead-input='email' placeholder='name@example.com' autocomplete='email'>",
       "</label>",
       "</div>",
-      "<div class='lead-popup-consent-copy'>",
-      "<p class='lead-popup-consent-note'>" + contactRequestDisclosureText + "</p>",
-      "</div>",
-      "<label class='lead-popup-consent-checkbox'><input type='checkbox' data-email-marketing-opt-in autocomplete='off'><span>Email me occasional Living in Raleigh guides, updates, and real estate tips. I can unsubscribe at any time. (Optional)</span></label>",
+      firstTextConsentMarkup("about your real estate inquiry", "Submit"),
       "<div class='lead-popup-step-actions'>",
-      "<button type='button' class='lead-popup-button' data-lead-action='submit' data-submit-ready='false' data-submit-hint='Please complete the form to continue.'>Submit</button>",
+      "<button type='button' class='lead-popup-button' data-lead-action='submit' aria-describedby='firstTextNotice-Submit' data-submit-ready='false' data-submit-hint='Please complete the form to continue.'>Submit</button>",
       "</div>",
       "<div class='lead-popup-consent-meta'>",
-      "<p class='lead-popup-consent-links'>Review our <a href='/privacy-policy/' target='_blank' rel='noopener noreferrer'>Privacy Policy</a> and <a href='/terms-of-service/' target='_blank' rel='noopener noreferrer'>Terms of Service</a>.</p>",
+      "<p class='lead-popup-consent-links'><a href='/privacy-policy/' target='_blank' rel='noopener noreferrer'>Privacy Policy</a> · <a href='/terms-of-service/' target='_blank' rel='noopener noreferrer'>Terms of Service</a></p>",
       "</div>",
       "<p class='lead-popup-step-error' data-lead-step-error></p>",
       "</section>",
@@ -2845,36 +2890,13 @@
         phone: phone,
         full_phone: phoneCountry + " " + phone,
         email: normalizeValue(formState.email),
-        sms_opt_in: false,
+        ...firstTextEvidence(screens.form, "buyer_seller_popup", phone),
         ...emailMarketingEvidence(screens.form, "buyer_seller_popup", formState.email)
       };
     };
 
     var submitPayload = function (payload) {
-      if (!leadPopupAppsScriptUrl || typeof window.fetch !== "function") {
-        if (window.console && typeof window.console.info === "function") {
-          window.console.info("[lead-popup] Apps Script URL not set. Collected payload:", payload);
-        }
-        return Promise.resolve();
-      }
-
-      var requestInit = {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      };
-
-      if (/script\.google\.com/i.test(leadPopupAppsScriptUrl)) {
-        requestInit.mode = "no-cors";
-        return window.fetch(leadPopupAppsScriptUrl, requestInit).then(function () {});
-      }
-
-      return window.fetch(leadPopupAppsScriptUrl, requestInit).then(function (response) {
-        if (!response.ok) {
-          throw new Error("Unable to submit popup payload");
-        }
-        return response.text();
-      });
+      return window.LirPostConfirmedWebsiteLead(leadPopupAppsScriptUrl, payload);
     };
 
     var validateStep = function (stepIndex) {
@@ -3033,6 +3055,7 @@
     };
 
     var runSubmit = function () {
+      if (!requireFirstTextConsent(screens.form, true)) return;
       if (submitInFlight || !validateStep(steps.length - 1)) {
         if (!isFinalSubmitReady()) {
           showFinalSubmitHint();
@@ -3046,33 +3069,22 @@
       });
       var payload = toPayload();
 
-      // Optimistic UX: transition instantly, submit in background.
-      hasSubmitted = true;
-      safeSet(localStore, leadPopupSubmittedKey, "true");
-      safeRemove(sessionStore, leadPopupNextShowKey);
-      hasReminderShown = false;
-      safeRemove(localStore, leadPopupReminderShownKey);
-      setNextShowAt(Date.now() + leadPopupFormFollowupDelayMs);
-      showScreen("thanks");
-      trackPopupEvent("popup_submit_transitioned", {
-        transition: "optimistic_thanks"
-      });
-
       submitPayload(payload)
         .then(function () {
           submitInFlight = false;
-          trackPopupEvent("popup_submit_success", {
-            submission_transport: "background_fetch"
-          });
+          hasSubmitted = true;
+          safeSet(localStore, leadPopupSubmittedKey, "true");
+          safeRemove(sessionStore, leadPopupNextShowKey);
+          hasReminderShown = false;
+          safeRemove(localStore, leadPopupReminderShownKey);
+          setNextShowAt(Date.now() + leadPopupFormFollowupDelayMs);
+          showScreen("thanks");
+          trackPopupEvent("popup_submit_success", { submission_transport: "confirmed_fetch" });
         })
-        .catch(function (error) {
+        .catch(function () {
           submitInFlight = false;
-          trackPopupEvent("popup_submit_error", {
-            error_message: String(error && error.message || "background_submit_failed")
-          });
-          if (window.console && typeof window.console.warn === "function") {
-            window.console.warn("[lead-popup] background submit failed", error);
-          }
+          showStepError(steps.length - 1, "We couldn't confirm your request. Please try again.");
+          trackPopupEvent("popup_submit_error", { error_message: "intake_not_confirmed" });
         });
     };
 
@@ -3506,29 +3518,7 @@
     };
 
     var submitPayload = function (payload) {
-      if (!newConstructionAppsScriptUrl || typeof window.fetch !== "function") {
-        return Promise.resolve("not_configured");
-      }
-
-      var requestInit = {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      };
-
-      if (/script\.google\.com/i.test(newConstructionAppsScriptUrl)) {
-        requestInit.mode = "no-cors";
-        return window.fetch(newConstructionAppsScriptUrl, requestInit).then(function () {
-          return "no-cors";
-        });
-      }
-
-      return window.fetch(newConstructionAppsScriptUrl, requestInit).then(function (response) {
-        if (!response.ok) {
-          throw new Error("Unable to submit new construction form");
-        }
-        return "fetch";
-      });
+      return window.LirPostConfirmedWebsiteLead(newConstructionAppsScriptUrl, payload);
     };
 
     trackIntakeEvent("new_construction_form_impression", {});
@@ -3567,6 +3557,7 @@
 
     intakeForm.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (!requireFirstTextConsent(intakeForm, true)) return;
       if (submitInFlight) {
         return;
       }
@@ -3647,7 +3638,7 @@
         email: email,
         phone_country: "+1",
         phone: phone,
-        sms_opt_in: false,
+        ...firstTextEvidence(intakeForm, "new_construction", phone),
         ...emailMarketingEvidence(intakeForm, "new_construction", email)
       };
 
@@ -3855,6 +3846,7 @@
 
     homeEvalForm.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (!requireFirstTextConsent(homeEvalForm, true)) return;
       if (submitInFlight) {
         return;
       }
@@ -3937,7 +3929,7 @@
         email: email,
         phone: phone,
         full_address: propertyAddress,
-        sms_opt_in: false,
+        ...firstTextEvidence(homeEvalForm, "home_evaluation", phone),
         ...emailMarketingEvidence(homeEvalForm, "home_evaluation", email)
       };
 
@@ -3959,24 +3951,7 @@
         return;
       }
 
-      var requestInit = {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      };
-
-      var submitPromise;
-      if (/script\.google\.com/i.test(homeEvalAppsScriptUrl)) {
-        requestInit.mode = "no-cors";
-        submitPromise = window.fetch(homeEvalAppsScriptUrl, requestInit).then(function () {});
-      } else {
-        submitPromise = window.fetch(homeEvalAppsScriptUrl, requestInit).then(function (response) {
-          if (!response.ok) {
-            throw new Error("Unable to submit home valuation form");
-          }
-          return response.text();
-        });
-      }
+      var submitPromise = window.LirPostConfirmedWebsiteLead(homeEvalAppsScriptUrl, payload);
 
       submitPromise
         .then(function () {
@@ -4126,16 +4101,13 @@
       "<span class='call-contact-label'>Anything else we should know? (Optional)</span>",
       "<textarea class='call-contact-textarea' data-call-contact-input='details' placeholder='Share your timeline, area, and any must-haves.'></textarea>",
       "</label>",
-      "<div class='call-contact-consent' data-legal-consent='true'>",
-      "<p>" + contactRequestDisclosureText + "</p>",
-      "</div>",
-      "<label class='legal-consent-checkbox'><input type='checkbox' data-email-marketing-opt-in autocomplete='off'><span>Email me occasional Living in Raleigh guides, updates, and real estate tips. I can unsubscribe at any time. (Optional)</span></label>",
+      firstTextConsentMarkup("to follow up on your request", "Contact Us"),
       "<div class='call-contact-actions'>",
-      "<button type='submit' class='call-contact-submit' data-call-contact-submit data-submit-ready='false' data-submit-hint='Please complete the form to continue.'>Contact Us</button>",
+      "<button type='submit' class='call-contact-submit' data-call-contact-submit aria-describedby='firstTextNotice-ContactUs' data-submit-ready='false' data-submit-hint='Please complete the form to continue.'>Contact Us</button>",
       "<a class='call-contact-direct-call' href='tel:+19197377896'>Prefer to call now? 919-737-7896</a>",
       "</div>",
       "<div class='call-contact-consent-meta'>",
-      "<p class='call-contact-consent-links'>Review our <a href='/privacy-policy/' target='_blank' rel='noopener noreferrer'>Privacy Policy</a> and <a href='/terms-of-service/' target='_blank' rel='noopener noreferrer'>Terms of Service</a>.</p>",
+      "<p class='call-contact-consent-links'><a href='/privacy-policy/' target='_blank' rel='noopener noreferrer'>Privacy Policy</a> · <a href='/terms-of-service/' target='_blank' rel='noopener noreferrer'>Terms of Service</a></p>",
       "</div>",
       "<p class='call-contact-status' data-call-contact-status aria-live='polite'></p>",
       "</form>",
@@ -4426,27 +4398,7 @@
     };
 
     var submitPayload = function (payload) {
-      if (!requestedContactAppsScriptUrl || typeof window.fetch !== "function") {
-        return Promise.resolve();
-      }
-
-      var requestInit = {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      };
-
-      if (/script\.google\.com/i.test(requestedContactAppsScriptUrl)) {
-        requestInit.mode = "no-cors";
-        return window.fetch(requestedContactAppsScriptUrl, requestInit).then(function () {});
-      }
-
-      return window.fetch(requestedContactAppsScriptUrl, requestInit).then(function (response) {
-        if (!response.ok) {
-          throw new Error("Unable to submit requested contact form");
-        }
-        return response.text();
-      });
+      return window.LirPostConfirmedWebsiteLead(requestedContactAppsScriptUrl, payload);
     };
 
     callMeLinks.forEach(function (callMeLink) {
@@ -4490,6 +4442,7 @@
         if (intentGroup) {
           intentGroup.classList.remove("is-invalid");
         }
+        updateSubmitButtonState();
       });
     });
 
@@ -4519,6 +4472,7 @@
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (!requireFirstTextConsent(form, true)) return;
       if (submitInFlight) {
         return;
       }
@@ -4620,7 +4574,7 @@
         email: email,
         phone_country: "+1",
         phone: phone,
-        sms_opt_in: false,
+        ...firstTextEvidence(form, "requested_contact_popup", phone),
         ...emailMarketingEvidence(form, "requested_contact_popup", email)
       };
 

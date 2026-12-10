@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=20261102-live1">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261210-consent1">
   <meta name="google-adsense-account" content="ca-pub-5221840001116187">
 </head>
 <body class="page-buy page-sell">
@@ -122,12 +122,10 @@
               <span class="sell-home-eval-label">Property Address*</span>
               <input type="text" class="sell-home-eval-input" name="propertyAddress" data-home-eval-input="propertyAddress" autocomplete="street-address" required>
             </label>
-            <div class="legal-consent-copy" data-legal-consent><p>By submitting, you ask The Official Living in Raleigh NC Team to contact you by phone or email about your home evaluation request. We do not enroll you in marketing texts.</p></div>
-            <label class='legal-consent-checkbox'><input type='checkbox' data-email-marketing-opt-in autocomplete='off'><span>Email me occasional Living in Raleigh guides, updates, and real estate tips. I can unsubscribe at any time. (Optional)</span></label>
-            <button type="submit" class="sell-home-eval-submit" data-submit-ready="false" data-submit-hint="Please complete the form to continue.">Send Message</button>
+            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice required autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>I agree Living in Raleigh LLC may call, email, and send one automated text about your home evaluation. I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>
+            <button type="submit" class="sell-home-eval-submit" aria-describedby="firstTextNotice" data-submit-ready="false" data-submit-hint="Please complete the form to continue.">Send Message</button>
             <div class="legal-consent-meta">
-              <p class="legal-consent-note">SMS consent is required to submit this form.</p>
-              <p class="legal-consent-links">Review our <a href="/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and <a href="/terms-of-service/" target="_blank" rel="noopener noreferrer">Terms of Service</a>.</p>
+              <p class="legal-consent-links"><a href="/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="/terms-of-service/" target="_blank" rel="noopener noreferrer">Terms of Service</a></p>
             </div>
             <p class="sell-home-eval-status" data-home-eval-status aria-live="polite"></p>
           </form>
@@ -231,7 +229,7 @@
       </div>
     </footer>
   </div>
-  <script src="/assets/js/script.js?v=20261125-mobile4" defer></script>
+  <script src="/assets/js/script.js?v=20261210-consent1" defer></script>
 </body>
 </html>
 

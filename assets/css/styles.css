@@ -9110,3 +9110,8 @@ textarea {
   flex: 1 1 auto;
   min-width: 0;
 }
+
+/* The contact controls stay grey until the required choice is made. */
+:is(form, [data-lead-screen="form"]):has([data-first-text-choice]:not(:checked)) button[aria-describedby^="firstTextNotice"] {
+  background: #7d858c !important;
+}

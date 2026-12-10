@@ -55,8 +55,8 @@
 }
 .shared-quiz-intake .quiz-submit[disabled],
 .shared-quiz-intake .is-disabled .quiz-submit {
-  opacity: .5;
-  background: var(--brand-gold-500);
+  opacity: 1;
+  background: #7d858c;
   cursor: not-allowed;
 }
 @media (max-width: 720px) {

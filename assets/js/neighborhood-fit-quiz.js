@@ -932,11 +932,9 @@
               <label class="quiz-field"><span>Last name</span><input type="text" name="lastName" autocomplete="family-name" required></label>
               <label class="quiz-field full"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
               <label class="quiz-field full" id="phoneConditional"><span>Phone *</span><input type="tel" name="phone" id="phoneInput" autocomplete="tel" required></label>
-              <p class="quiz-field full" data-legal-consent="true">By submitting, you agree the Living in Raleigh team may contact you by phone or email about your quiz results.</p>
-              <label class="quiz-field full quiz-checkbox-option"><input type="checkbox" id="wantsConsultation" name="wantsConsultation" autocomplete="off"><span>I'd like someone from the Living in Raleigh team to contact me about my move. (Optional)</span></label>
             </div>
-            <p id="quizNewsletterNotice" class="quiz-newsletter-notice" data-quiz-newsletter-notice="lir-quiz-newsletter-v3">By submitting your information, you’re signing up for the Living in Raleigh email newsletter. Unsubscribe any time.</p>
-            <div class="quiz-submit-wrap neighborhood-fit-submit-wrap"><button class="quiz-submit neighborhood-fit-submit" type="submit" aria-describedby="quizNewsletterNotice">Send My Quiz Results</button></div>
+            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" data-quiz-newsletter-notice="lir-quiz-newsletter-v3" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice required autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>I agree Living in Raleigh LLC may call, email, and send one automated text about your quiz results. I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>
+            <div class="quiz-submit-wrap neighborhood-fit-submit-wrap"><button class="quiz-submit neighborhood-fit-submit" type="submit" aria-describedby="firstTextNotice">Send My Quiz Results</button></div>
             <p class="quiz-msg neighborhood-fit-msg" id="formMsg" hidden></p>
           </form>
         </section>
@@ -1132,7 +1130,8 @@
         last_name: String(formData.get("lastName") || "").trim(),
         email: String(formData.get("email") || "").trim(),
         phone: String(formData.get("phone") || "").trim(),
-        wantsConsultation: el.wantsConsultation?.checked === true, quiz_callback_requested: el.wantsConsultation?.checked === true,
+        wantsConsultation: false, quiz_callback_requested: false,
+        sms_opt_in: true, sms_consent_notice: "lir-quiz-checkbox-text-v3", sms_consent_method: "actively_checked", sms_consent_copy: el.form.querySelector("[data-first-text-disclosure]").innerText.trim(),
         ...(window.LirQuizNewsletterConsent ? window.LirQuizNewsletterConsent(el.form, "neighborhood_quiz", formData.get("email"), getOrCreateSubmissionId()) : { email_marketing_opt_in: false }),
         results,
         answers
@@ -1140,14 +1139,7 @@
     }
 
     async function postLead(payload) {
-      if (!LEAD_CAPTURE_ENDPOINT) return;
-      await fetch(LEAD_CAPTURE_ENDPOINT, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify(payload),
-        keepalive: true
-      });
+      return window.LirPostConfirmedWebsiteLead(LEAD_CAPTURE_ENDPOINT, payload);
     }
 
     function nextQuestionOrFinish() {
@@ -1210,7 +1202,7 @@
       el.form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (state.submitInFlight) return;
-        if (!el.form.reportValidity()) return;
+        if (!el.form.reportValidity() || !el.form.querySelector("[data-first-text-choice]")?.checked || !el.form.querySelector("[data-first-text-disclosure]")?.getClientRects().length) return;
         if (!el.phoneInput || el.phoneInput.value.replace(/\D/g, "").length < 10) {
           if (el.phoneInput) {
             el.phoneInput.setCustomValidity("Enter a phone number with at least 10 digits.");
