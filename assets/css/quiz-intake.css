@@ -5,6 +5,8 @@
   color: #fff;
   border-color: transparent;
 }
+.neighborhood-fit-lead-gate.shared-quiz-intake label[data-first-text-disclosure],
+.neighborhood-fit-lead-gate.shared-quiz-intake label[data-first-text-disclosure] span { color: #fff; }
 .shared-quiz-intake h2,
 .shared-quiz-intake p,
 .shared-quiz-intake .quiz-field span { color: #fff; }
