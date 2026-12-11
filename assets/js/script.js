@@ -49,16 +49,52 @@
     }
     var optional = kind === "relocation_guide";
     var notice = root.querySelector(optional ? "[data-first-text-disclosure]" : "[data-first-text-sms-copy]");
+    var directChoice = kind === "requested_contact_popup"
+      ? ["call", "text"].includes(popupContactMethod(root))
+      : root.querySelector("[data-first-text-contact-method]")?.value === "sms";
     var agreed = optional ? root.querySelector("[data-first-text-choice]")?.checked === true :
-      root.querySelector("[data-first-text-contact-method]")?.value === "sms" && Boolean(notice && !notice.hidden && notice.getClientRects().length);
+      directChoice && Boolean(notice && !notice.hidden && notice.getClientRects().length);
     return {sms_opt_in: agreed, sms_consent_notice: optional ? "lir-guide-optional-text-v5" : "lir-direct-request-text-v5",
       sms_consent_method: agreed ? (optional ? "actively_checked" : "requested_text") : "declined",
       sms_consent_copy: agreed ? notice.innerText.trim() : "", sms_consent_form: kind, submission_id: attempt.id};
+  }
+  const popupTextCopy = "I request one automated text from Living in Raleigh LLC to follow up on your request. Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+  const popupOptionalTextCopy = "Optional: Living in Raleigh LLC may text me about this request. My acknowledgment will still be by email. Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+  function popupContactMethod(root) {
+    var method = root?.querySelector("[data-popup-contact-preference]")?.value || "";
+    return ["call", "text", "email"].includes(method) ? method : "";
+  }
+  function popupContactEvidence(root, phone) {
+    var method = popupContactMethod(root);
+    var result = firstTextEvidence(root, "requested_contact_popup", phone);
+    var optional = root.querySelector("[data-popup-followup-sms-copy]");
+    var futureSms = method === "email" && root.querySelector("[data-popup-followup-sms]")?.checked === true &&
+      Boolean(optional && optional.getClientRects().length && optional.innerText.trim() === popupOptionalTextCopy);
+    return { ...result, popup_contact_preference: method,
+      popup_ack_channel: method === "email" ? "email" : result.sms_opt_in ? "sms" : "",
+      popup_followup_sms_opt_in: futureSms,
+      popup_followup_sms_notice: futureSms ? "lir-popup-email-followup-sms-v1" : "",
+      popup_followup_sms_copy: futureSms ? optional.innerText.trim() : "" };
+  }
+  function popupContactMarkup() {
+    return '<p id="firstTextNotice-ContactUs" data-first-text-disclosure data-legal-consent="true" class="legal-consent-copy lir-first-text-notice">Living in Raleigh LLC will follow up on your request. By submitting, you’re signing up for the email newsletter. Unsubscribe anytime.</p>' +
+      '<label class="legal-consent-copy">How should we follow up? <select data-popup-contact-preference required><option value="">Choose one</option><option value="call">Call me (send a confirmation text)</option><option value="text">Text me</option><option value="email">Email me (no confirmation text)</option></select></label>' +
+      '<p data-first-text-sms-copy class="legal-consent-copy" hidden>' + popupTextCopy + '</p>' +
+      '<div data-popup-followup-sms-group hidden><label class="legal-consent-copy"><input type="checkbox" data-popup-followup-sms> <span data-popup-followup-sms-copy>' + popupOptionalTextCopy + '</span></label></div>';
   }
   function firstTextConsentMarkup(purpose, button) {
     return '<p data-first-text-disclosure data-legal-consent="true" class="legal-consent-copy lir-first-text-notice">Living in Raleigh LLC will follow up ' + purpose + '. By submitting, you’re signing up for the email newsletter. Unsubscribe anytime.</p><label class="legal-consent-copy">Contact preference <select data-first-text-contact-method><option value="">Call or email</option><option value="sms">Text me about this request</option></select></label><p data-first-text-sms-copy class="legal-consent-copy" hidden>I request one automated text from Living in Raleigh LLC ' + purpose + '. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</p>';
   }
   document.addEventListener("change", function (event) {
+    if (event.target?.matches("[data-popup-contact-preference]")) {
+      var popupForm = event.target.closest("form");
+      var method = popupContactMethod(popupForm);
+      popupForm.querySelector("[data-first-text-sms-copy]").hidden = !["call", "text"].includes(method);
+      var smsGroup = popupForm.querySelector("[data-popup-followup-sms-group]");
+      smsGroup.hidden = method !== "email";
+      if (smsGroup.hidden) popupForm.querySelector("[data-popup-followup-sms]").checked = false;
+      return;
+    }
     if (!event.target?.matches("[data-first-text-contact-method]")) return;
     var form = event.target.closest("form,[data-lead-screen=form]");
     var notice = form && form.querySelector("[data-first-text-sms-copy]");
@@ -67,6 +103,8 @@
   document.addEventListener("reset", function (event) {
     var group = event.target.querySelector?.("[data-first-text-sms-copy]");
     if (group) group.hidden = true;
+    var futureGroup = event.target.querySelector?.("[data-popup-followup-sms-group]");
+    if (futureGroup) futureGroup.hidden = true;
   });
   window.LirRequireFirstTextConsent = requireFirstTextConsent;
   window.LirFirstTextEvidence = firstTextEvidence;
@@ -4114,7 +4152,7 @@
       "<span class='call-contact-label'>Anything else we should know? (Optional)</span>",
       "<textarea class='call-contact-textarea' data-call-contact-input='details' placeholder='Share your timeline, area, and any must-haves.'></textarea>",
       "</label>",
-      firstTextConsentMarkup("to follow up on your request", "Contact Us"),
+      popupContactMarkup(),
       "<div class='call-contact-actions'>",
       "<button type='submit' class='call-contact-submit' data-call-contact-submit aria-describedby='firstTextNotice-ContactUs' data-submit-ready='false' data-submit-hint='Please complete the form to continue.'>Contact Us</button>",
       "<a class='call-contact-direct-call' href='tel:+19197377896'>Prefer to call now? 919-737-7896</a>",
@@ -4189,7 +4227,7 @@
         normalizeValue(inputs.lastName && inputs.lastName.value) &&
         validateEmail(normalizeValue(inputs.email && inputs.email.value).toLowerCase()) &&
         sharedValidatePhoneNumber(inputs.phone && inputs.phone.value) &&
-        Boolean(getIntentValue())
+        Boolean(getIntentValue()) && Boolean(popupContactMethod(form))
       );
     };
 
@@ -4449,6 +4487,7 @@
       });
     });
 
+    form?.querySelector("[data-popup-contact-preference]")?.addEventListener("change", updateSubmitButtonState);
     popupHost.querySelectorAll("input[name='contactIntent']").forEach(function (radio) {
       radio.addEventListener("change", function () {
         trackStartIfNeeded("intent_change");
@@ -4544,6 +4583,11 @@
         validationMessage = validationMessage || "Please choose what you are looking to do.";
       }
 
+      if (!popupContactMethod(form)) {
+        invalidFields.push("contact_preference");
+        firstInvalidInput = firstInvalidInput || form.querySelector("[data-popup-contact-preference]");
+        validationMessage = validationMessage || "Please choose how we should follow up.";
+      }
       if (invalidFields.length) {
         if (firstInvalidInput) {
           firstInvalidInput.focus();
@@ -4587,7 +4631,7 @@
         email: email,
         phone_country: "+1",
         phone: phone,
-        ...firstTextEvidence(form, "requested_contact_popup", phone),
+        ...popupContactEvidence(form, phone),
         ...emailMarketingEvidence(form, "requested_contact_popup", email)
       };
 
