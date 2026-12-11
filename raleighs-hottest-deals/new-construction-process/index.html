@@ -171,9 +171,10 @@
                   <textarea class="new-construction-intake-input new-construction-intake-textarea" data-new-construction-input="message" rows="4" placeholder="Tell us what you are looking for in your new construction home."></textarea>
                 </label>
 
-                <p data-first-text-disclosure data-legal-consent="true" class="legal-consent-copy lir-first-text-notice">Living in Raleigh LLC will follow up about your new-construction inquiry. By submitting, you’re signing up for the email newsletter. Unsubscribe anytime.</p><label class="legal-consent-copy">Contact preference <select data-first-text-contact-method><option value="">Call or email</option><option value="sms">Text me about this request</option></select></label><p data-first-text-sms-copy class="legal-consent-copy" hidden>I request one automated text from Living in Raleigh LLC about your new-construction inquiry. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</p>
+                <p id="firstTextNotice" data-first-text-disclosure data-legal-consent="true" class="legal-consent-copy lir-first-text-notice">By clicking Submit, <span data-first-text-sms-copy>I request one automated text from Living in Raleigh LLC about your new-construction inquiry. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span> By submitting, I’m signing up for the email newsletter. Unsubscribe anytime.</p>
                 <div class="new-construction-intake-actions">
                   <button type="submit" class="new-construction-intake-submit" data-new-construction-submit aria-describedby="firstTextNotice" data-submit-ready="false" data-submit-hint="Please complete the form to continue.">SUBMIT</button>
+                <button type="submit" class="legal-consent-copy lir-no-text-action">Submit without a text</button>
                 </div>
 
                 <div class="legal-consent-meta">
@@ -264,7 +265,7 @@
       </div>
     </footer>
   </div>
-  <script src="/assets/js/script.js?v=20261211-consent5" defer></script>
+  <script src="/assets/js/script.js?v=20261211-direct-cta1" defer></script>
 </body>
 </html>
 
