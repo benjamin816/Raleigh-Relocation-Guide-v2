@@ -933,7 +933,7 @@
               <label class="quiz-field full"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
               <label class="quiz-field full" id="phoneConditional"><span>Phone *</span><input type="tel" name="phone" id="phoneInput" autocomplete="tel" required></label>
             </div>
-            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" data-quiz-newsletter-notice="lir-quiz-newsletter-v3" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice required autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>I agree Living in Raleigh LLC may call, email, and send one automated text about your quiz results. I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>
+            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" data-quiz-newsletter-notice="lir-quiz-newsletter-v3" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>Optional: Living in Raleigh LLC may send one automated text about your quiz results. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label><p data-lir-newsletter-copy>By submitting, you’re signing up for the email newsletter. Unsubscribe anytime.</p>
             <div class="quiz-submit-wrap neighborhood-fit-submit-wrap"><button class="quiz-submit neighborhood-fit-submit" type="submit" aria-describedby="firstTextNotice">Send My Quiz Results</button></div>
             <p class="quiz-msg neighborhood-fit-msg" id="formMsg" hidden></p>
           </form>
@@ -1131,7 +1131,7 @@
         email: String(formData.get("email") || "").trim(),
         phone: String(formData.get("phone") || "").trim(),
         wantsConsultation: false, quiz_callback_requested: false,
-        sms_opt_in: true, sms_consent_notice: "lir-quiz-checkbox-text-v3", sms_consent_method: "actively_checked", sms_consent_copy: el.form.querySelector("[data-first-text-disclosure]").innerText.trim(),
+        sms_opt_in: el.form.querySelector("[data-first-text-choice]")?.checked === true, sms_consent_notice: "lir-quiz-optional-text-v5", sms_consent_method: el.form.querySelector("[data-first-text-choice]")?.checked === true ? "actively_checked" : "declined", sms_consent_copy: el.form.querySelector("[data-first-text-disclosure]").innerText.trim(),
         ...(window.LirQuizNewsletterConsent ? window.LirQuizNewsletterConsent(el.form, "neighborhood_quiz", formData.get("email"), getOrCreateSubmissionId()) : { email_marketing_opt_in: false }),
         results,
         answers
@@ -1202,7 +1202,7 @@
       el.form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (state.submitInFlight) return;
-        if (!el.form.reportValidity() || !el.form.querySelector("[data-first-text-choice]")?.checked || !el.form.querySelector("[data-first-text-disclosure]")?.getClientRects().length) return;
+        if (!el.form.reportValidity() || !el.form.querySelector("[data-first-text-disclosure]")?.getClientRects().length) return;
         if (!el.phoneInput || el.phoneInput.value.replace(/\D/g, "").length < 10) {
           if (el.phoneInput) {
             el.phoneInput.setCustomValidity("Enter a phone number with at least 10 digits.");

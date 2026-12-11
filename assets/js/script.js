@@ -7,8 +7,7 @@
     var identity = String(email || "").trim().toLowerCase();
     var disclosed = root && root.querySelector("[data-first-text-disclosure]");
     if (disclosed && disclosed.getClientRects().length &&
-        root.querySelector("[data-first-text-choice]")?.checked === true &&
-        disclosed.innerText.includes("signing up for the email newsletter") &&
+        (disclosed.innerText.includes("signing up for the email newsletter") || root.querySelector("[data-lir-newsletter-copy]")?.innerText.includes("signing up for the email newsletter")) &&
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)) {
       return {
         email_marketing_opt_in: true, email_marketing_notice_version: "lir-email-submit-v3",
@@ -36,12 +35,10 @@
   var firstTextAttempts = new WeakMap();
   function requireFirstTextConsent(root, report) {
     var notice = root && root.querySelector("[data-first-text-disclosure]");
-    var choice = notice && notice.querySelector("[data-first-text-choice]");
-    if (choice && !choice.checked && report === true) choice.reportValidity();
-    return Boolean(choice && choice.checked && notice.getClientRects().length && notice.innerText.trim());
+    return Boolean(notice && notice.getClientRects().length && notice.innerText.trim());
   }
   function firstTextEvidence(root, kind, phone) {
-    if (!requireFirstTextConsent(root)) throw new Error("Text permission is required.");
+    if (!requireFirstTextConsent(root)) throw new Error("Contact disclosure unavailable.");
     var match = String(phone || "").replace(/\D/g, "");
     var attempt = firstTextAttempts.get(root);
     if (!attempt || attempt.kind !== kind || attempt.phone !== match) {
@@ -50,11 +47,27 @@
       attempt = { kind: kind, phone: match, id: id };
       firstTextAttempts.set(root, attempt);
     }
-    return {sms_opt_in: true, sms_consent_notice: "lir-website-checkbox-text-v4", sms_consent_method: "actively_checked", sms_consent_copy: root.querySelector("[data-first-text-disclosure]").innerText.trim(), sms_consent_form: kind, submission_id: attempt.id};
+    var optional = kind === "relocation_guide";
+    var notice = root.querySelector(optional ? "[data-first-text-disclosure]" : "[data-first-text-sms-copy]");
+    var agreed = optional ? root.querySelector("[data-first-text-choice]")?.checked === true :
+      root.querySelector("[data-first-text-contact-method]")?.value === "sms" && Boolean(notice && !notice.hidden && notice.getClientRects().length);
+    return {sms_opt_in: agreed, sms_consent_notice: optional ? "lir-guide-optional-text-v5" : "lir-direct-request-text-v5",
+      sms_consent_method: agreed ? (optional ? "actively_checked" : "requested_text") : "declined",
+      sms_consent_copy: agreed ? notice.innerText.trim() : "", sms_consent_form: kind, submission_id: attempt.id};
   }
   function firstTextConsentMarkup(purpose, button) {
-    return "<label id='firstTextNotice-" + button.replace(/[^a-z]/gi,"") + "' class='legal-consent-copy lir-first-text-notice' data-first-text-disclosure data-legal-consent='true' style='margin:.6rem 0;font-size:.875rem;line-height:1.45;display:flex;gap:.55rem;align-items:flex-start;cursor:pointer;'><input type='checkbox' data-first-text-choice required autocomplete='off' style='margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;'><span>I agree Living in Raleigh LLC may call, email, and send one automated text " + purpose + ". I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>";
+    return '<p data-first-text-disclosure data-legal-consent="true" class="legal-consent-copy lir-first-text-notice">Living in Raleigh LLC will follow up ' + purpose + '. By submitting, you’re signing up for the email newsletter. Unsubscribe anytime.</p><label class="legal-consent-copy">Contact preference <select data-first-text-contact-method><option value="">Call or email</option><option value="sms">Text me about this request</option></select></label><p data-first-text-sms-copy class="legal-consent-copy" hidden>I request one automated text from Living in Raleigh LLC ' + purpose + '. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</p>';
   }
+  document.addEventListener("change", function (event) {
+    if (!event.target?.matches("[data-first-text-contact-method]")) return;
+    var form = event.target.closest("form,[data-lead-screen=form]");
+    var notice = form && form.querySelector("[data-first-text-sms-copy]");
+    if (notice) notice.hidden = event.target.value !== "sms";
+  });
+  document.addEventListener("reset", function (event) {
+    var group = event.target.querySelector?.("[data-first-text-sms-copy]");
+    if (group) group.hidden = true;
+  });
   window.LirRequireFirstTextConsent = requireFirstTextConsent;
   window.LirFirstTextEvidence = firstTextEvidence;
   window.LirPostConfirmedWebsiteLead = async function (endpoint, payload) {

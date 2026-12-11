@@ -1732,7 +1732,7 @@
                                     <input type="tel" name="phone" autocomplete="tel" placeholder="(919) 555-0123" data-relo-guide-field="phone" required>
                                 </label>
                             </div>
-                            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice required autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>I agree Living in Raleigh LLC may call, email, and send one automated text about your relocation guide. I’m also signing up for the email newsletter and can unsubscribe anytime. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label>
+                            <label id="firstTextNotice" class="legal-consent-copy lir-first-text-notice" data-first-text-disclosure data-legal-consent="true" style="margin: .6rem 0; font-size: .875rem; line-height: 1.45; display:flex; gap:.55rem; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-first-text-choice autocomplete="off" style="margin:.17em 0 0;width:1em;height:1em;flex:none;accent-color:#a77916;"><span>Optional: Living in Raleigh LLC may send one automated text about your relocation guide. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.</span></label><p data-lir-newsletter-copy>By submitting, you’re signing up for the email newsletter. Unsubscribe anytime.</p>
                             <div class="relo-guide-actions">
                                 <button type="submit" class="relo-guide-submit" data-relo-guide-submit aria-describedby="firstTextNotice" data-ready="false">Send My Guide</button>
                                 <div class="relo-guide-submit-hint" data-relo-guide-submit-hint hidden>Please complete the form to continue.</div>
@@ -1820,7 +1820,7 @@
     </script>
 
   <script src="/assets/js/home-split-test.js?v=20261130-2"></script>
-  <script src="/assets/js/script.js?v=20261210-consent1" defer></script>
+  <script src="/assets/js/script.js?v=20261211-consent5" defer></script>
   <script>
     (function () {
       var endpoint = "https://script.google.com/macros/s/AKfycbwnqkPb6Nkp9owlDv_orcAId7cNHbKuQrf5ENMW4BvbUuaLFNHP-yANDdSwQ6Vjl41v/exec";
@@ -1898,8 +1898,7 @@
           trim(inputs.first_name && inputs.first_name.value) &&
           trim(inputs.last_name && inputs.last_name.value) &&
           isValidEmail(inputs.email && inputs.email.value) &&
-          digitsOnly(inputs.phone && inputs.phone.value).length >= 10 &&
-          firstTextChoice && firstTextChoice.checked
+          digitsOnly(inputs.phone && inputs.phone.value).length >= 10
         );
         submit.dataset.ready = ready ? "true" : "false";
         return ready;
